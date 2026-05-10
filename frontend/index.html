@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Studio Pro</title>
+<style>
+:root {
+  --bg0:#0b0d14; --bg1:#13151f; --bg2:#1a1d2a; --bg3:#222638;
+  --border:rgba(255,255,255,0.07); --borderh:rgba(255,255,255,0.16);
+  --t1:#f0f0f5; --t2:#9a9db5; --t3:#555870;
+  --acc:#6c63ff; --acc2:#ff6b9d; --acc3:#00d4aa; --acc4:#ffb347;
+  --ok:#22c55e; --err:#ef4444; --warn:#f59e0b;
+  --glow:rgba(108,99,255,0.2);
+  --r:10px; --rL:18px; --tr:.2s cubic-bezier(.4,0,.2,1);
+  --shadow:0 8px 32px rgba(0,0,0,.5);
+}
+[data-theme=light]{
+  --bg0:#f5f5fa; --bg1:#fff; --bg2:#f0f0f8; --bg3:#e8e8f2;
+  --border:rgba(0,0,0,.08); --borderh:rgba(0,0,0,.16);
+  --t1:#1a1a2e; --t2:#4a4a6a; --t3:#9090aa;
+  --shadow:0 8px 32px rgba(0,0,0,.1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg0);color:var(--t1);min-height:100vh;overflow-x:hidden;line-height:1.6}
+
+/* ── NAV ── */
+nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;gap:1rem;padding:0 1.5rem;height:60px;background:rgba(11,13,20,.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+[data-theme=light] nav{background:rgba(255,255,255,.9)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.2rem;letter-spacing:-.02em;color:var(--t1);text-decoration:none}
+.logo-box{width:30px;height:30px;background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.nav-r{display:flex;align-items:center;gap:.5rem;margin-left:auto}
+.badge{display:flex;align-items:center;gap:5px;padding:3px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:20px;font-size:.75rem;color:var(--t2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(1.3)}}
+.btn-sm{background:none;border:1px solid var(--border);border-radius:8px;color:var(--t2);padding:5px 12px;font-size:.8rem;cursor:pointer;transition:var(--tr)}
+.btn-sm:hover{border-color:var(--borderh);color:var(--t1)}
+.btn-sm.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.toggle{width:42px;height:22px;background:var(--bg3);border-radius:11px;cursor:pointer;border:none;position:relative;transition:var(--tr)}
+.knob{position:absolute;top:2px;left:2px;width:18px;height:18px;background:var(--acc);border-radius:50%;transition:transform var(--tr)}
+[data-theme=light] .knob{transform:translateX(20px)}
+
+/* ── LAYOUT ── */
+main{display:grid;grid-template-columns:1fr 320px;gap:1.5rem;max-width:1300px;margin:0 auto;padding:1.5rem}
+@media(max-width:1024px){main{grid-template-columns:1fr}}
+.col-left{display:flex;flex-direction:column;gap:1.5rem}
+
+/* ── DROPZONE ── */
+.drop{border:2px dashed var(--borderh);border-radius:var(--rL);padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all var(--tr);background:var(--bg1);position:relative;overflow:hidden}
+.drop::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(108,99,255,.04),rgba(255,107,157,.02));opacity:0;transition:opacity var(--tr)}
+.drop:hover,.drop.over{border-color:var(--acc);box-shadow:0 0 0 4px var(--glow);transform:translateY(-2px)}
+.drop:hover::before,.drop.over::before{opacity:1}
+.drop-icon{width:56px;height:56px;background:var(--bg2);border:1px solid var(--borderh);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 1rem}
+.drop h3{font-size:1.1rem;font-weight:700;margin-bottom:.3rem}
+.drop p{color:var(--t2);font-size:.875rem;margin-bottom:1.25rem}
+#file-input{display:none}
+.btn-upload{display:inline-flex;align-items:center;gap:8px;padding:10px 24px;background:linear-gradient(135deg,var(--acc),#8b7bff);color:#fff;border:none;border-radius:10px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all var(--tr);box-shadow:0 4px 16px rgba(108,99,255,.35)}
+.btn-upload:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(108,99,255,.5)}
+.tags{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;margin-top:1rem}
+.tag{padding:2px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;font-size:.72rem;color:var(--t3)}
+
+/* ── FILE LIST ── */
+.file-list{display:flex;flex-direction:column;gap:.5rem;margin-top:.75rem}
+.fi{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);animation:si .3s ease}
+@keyframes si{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fi-ico{width:34px;height:34px;background:var(--glow);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:1rem;flex-shrink:0}
+.fi-info{flex:1;overflow:hidden}
+.fi-name{font-size:.85rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi-size{font-size:.72rem;color:var(--t3)}
+.fi-del{background:none;border:none;color:var(--t3);cursor:pointer;padding:4px;border-radius:6px;transition:var(--tr);font-size:.9rem}
+.fi-del:hover{color:var(--err);background:rgba(239,68,68,.1)}
+
+/* ── OPS GRID ── */
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.75rem}
+.op{background:var(--bg1);border:1px solid var(--border);border-radius:var(--rL);padding:1.1rem;cursor:pointer;transition:all var(--tr);position:relative;overflow:hidden}
+.op::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--oa,.06),transparent);opacity:0;transition:opacity var(--tr)}
+.op:hover{border-color:var(--oc,var(--acc));transform:translateY(-2px);box-shadow:var(--shadow)}
+.op:hover::before,.op.active::before{opacity:1}
+.op.active{border-color:var(--oc,var(--acc));box-shadow:0 0 0 3px rgba(108,99,255,.15)}
+.op-ico{font-size:1.6rem;margin-bottom:.6rem}
+.op h4{font-size:.82rem;font-weight:700;margin-bottom:.2rem}
+.op p{font-size:.72rem;color:var(--t2);line-height:1.4}
+.op-badge{position:absolute;top:.6rem;right:.6rem;font-size:.6rem;font-weight:700;padding:1px 6px;border-radius:8px;letter-spacing:.06em;text-transform:uppercase}
+
+/* ── PANEL ── */
+.panel{background:var(--bg1);border:1px solid var(--border);border-radius:var(--rL);padding:1.5rem;display:none}
+.panel.visible{display:block;animation:si .3s ease}
+.panel-hdr{display:flex;align-items:center;gap:10px;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.panel-hdr h2{font-size:1.1rem;font-weight:700}
+.panel-hdr p{font-size:.8rem;color:var(--t2)}
+
+/* ── FORM ── */
+.fg{margin-bottom:1rem}
+.fl{display:block;font-size:.8rem;font-weight:500;color:var(--t2);margin-bottom:.4rem}
+.fi2{width:100%;padding:9px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--t1);font-family:inherit;font-size:.875rem;transition:var(--tr);outline:none}
+.fi2:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
+textarea.fi2{resize:vertical;min-height:120px;line-height:1.6}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.chk-grp{display:flex;flex-direction:column;gap:.6rem}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;color:var(--t2)}
+.chk input{accent-color:var(--acc);width:16px;height:16px}
+
+/* ── BTN EXECUTE ── */
+.btn-exec{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;background:linear-gradient(135deg,var(--acc),#8b7bff);color:#fff;border:none;border-radius:10px;font-size:.95rem;font-weight:600;cursor:pointer;transition:all var(--tr);box-shadow:0 4px 16px rgba(108,99,255,.4);min-width:180px;justify-content:center}
+.btn-exec:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(108,99,255,.55)}
+.btn-exec:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── PROGRESS ── */
+.prog{margin-top:1rem;display:none}
+.prog.on{display:block}
+.prog-info{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:6px}
+.prog-pct{color:var(--acc);font-weight:600}
+.prog-track{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:3px;width:0%;transition:width .4s ease}
+
+/* ── RESULT BOX ── */
+.res{margin-top:1rem;border-radius:var(--r);display:none;animation:si .3s ease}
+.res.on{display:block}
+.res.ok{background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.2)}
+.res.ko{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.2)}
+.res-hdr{display:flex;align-items:center;gap:8px;padding:1rem 1.2rem;border-bottom:1px solid rgba(255,255,255,.05)}
+.res-hdr h4{font-size:.9rem;font-weight:600}
+.res.ok .res-hdr{color:var(--ok)}
+.res.ko .res-hdr{color:var(--err)}
+.res-body{padding:1rem 1.2rem}
+.res-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem}
+.btn-dl{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;background:var(--ok);color:#fff;border:none;border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;text-decoration:none;transition:all var(--tr)}
+.btn-dl:hover{opacity:.9;transform:translateY(-1px)}
+.btn-mod{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;background:var(--bg3);color:var(--t1);border:1px solid var(--borderh);border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;transition:all var(--tr)}
+.btn-mod:hover{border-color:var(--acc);color:var(--acc)}
+.btn-trash{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:rgba(239,68,68,.1);color:var(--err);border:1px solid rgba(239,68,68,.2);border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;transition:all var(--tr)}
+.btn-trash:hover{background:rgba(239,68,68,.2)}
+.text-pre{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:.875rem;font-size:.8rem;color:var(--t2);max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;margin-top:.75rem;font-family:monospace}
+.parts-grid{display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem}
+.part-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg2);border-radius:8px;font-size:.82rem}
+.stats-row{display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.75rem}
+.stat{text-align:center}
+.stat-v{font-size:1.4rem;font-weight:800;color:var(--acc)}
+.stat-l{font-size:.7rem;color:var(--t3);text-transform:uppercase;letter-spacing:.06em}
+
+/* ── SIDEBAR ── */
+.sidebar{display:flex;flex-direction:column;gap:1rem}
+
+/* ── SUGGESTIONS ── */
+.suggest-box{background:var(--bg1);border:1px solid var(--border);border-radius:var(--rL);padding:1.2rem}
+.suggest-box h3{font-size:.95rem;font-weight:700;margin-bottom:.2rem}
+.suggest-box > p{font-size:.78rem;color:var(--t2);margin-bottom:1rem}
+.sug-list{display:flex;flex-direction:column;gap:.5rem}
+.sug{display:flex;align-items:flex-start;gap:10px;padding:.8rem;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;transition:all var(--tr)}
+.sug:hover{border-color:var(--acc);background:var(--bg3);transform:translateX(3px)}
+.sug-ico{font-size:1.2rem;flex-shrink:0;margin-top:1px}
+.sug-t{font-size:.82rem;font-weight:600;margin-bottom:2px}
+.sug-d{font-size:.75rem;color:var(--t2);line-height:1.4}
+.sug-placeholder{text-align:center;padding:1.5rem;color:var(--t3);font-size:.82rem}
+
+/* ── FILE INFO BOX ── */
+.fi-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:.875rem;margin-bottom:.75rem}
+.fi-row{display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0;border-bottom:1px solid var(--border)}
+.fi-row:last-child{border:none}
+.fi-key{color:var(--t2)}
+.fi-val{font-weight:500;text-align:right}
+
+/* ── ADMIN PANEL ── */
+.admin-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:none;align-items:flex-start;justify-content:flex-end}
+.admin-overlay.on{display:flex}
+.admin-drawer{width:min(680px,95vw);height:100vh;background:var(--bg1);border-left:1px solid var(--border);overflow-y:auto;animation:slideR .3s ease}
+@keyframes slideR{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.adm-hdr{display:flex;align-items:center;justify-content:space-between;padding:1.2rem 1.5rem;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg1);z-index:10}
+.adm-hdr h2{font-size:1.1rem;font-weight:700}
+.adm-close{background:none;border:none;color:var(--t2);cursor:pointer;font-size:1.4rem;line-height:1}
+.adm-tabs{display:flex;gap:.5rem;padding:.75rem 1.5rem;border-bottom:1px solid var(--border)}
+.adm-tab{padding:6px 14px;border-radius:8px;font-size:.82rem;font-weight:500;cursor:pointer;border:none;background:none;color:var(--t2);transition:var(--tr)}
+.adm-tab.on{background:var(--acc);color:#fff}
+.adm-content{padding:1.5rem}
+.adm-section{display:none}
+.adm-section.on{display:block}
+.stats-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1.5rem}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:1rem;text-align:center}
+.stat-card .v{font-size:1.6rem;font-weight:800;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.stat-card .l{font-size:.72rem;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.adm-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.adm-table th{padding:8px 10px;text-align:left;font-size:.72rem;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border)}
+.adm-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.adm-table tr:hover td{background:var(--bg2)}
+.op-chip{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--glow);color:var(--acc)}
+.log-ok{color:var(--ok)}
+.log-err{color:var(--err)}
+.adm-empty{text-align:center;padding:3rem;color:var(--t3);font-size:.875rem}
+.btn-danger{background:rgba(239,68,68,.1);color:var(--err);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:7px 16px;font-size:.82rem;font-weight:600;cursor:pointer;transition:var(--tr)}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+
+/* ── TOAST ── */
+#toasts{position:fixed;bottom:1.5rem;right:1.5rem;display:flex;flex-direction:column;gap:.5rem;z-index:1000}
+.toast{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);animation:si .3s ease;min-width:260px;max-width:360px;font-size:.85rem}
+.toast.ok{border-left:3px solid var(--ok)}
+.toast.err{border-left:3px solid var(--err)}
+.toast.info{border-left:3px solid var(--acc)}
+
+/* ── SECTION TITLE ── */
+.sec-t{font-size:1rem;font-weight:700;margin-bottom:.3rem}
+.sec-s{font-size:.8rem;color:var(--t2);margin-bottom:1rem}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#">
+    <div class="logo-box">📄</div>
+    PDF Studio Pro
+  </a>
+  <div class="nav-r">
+    <div class="badge"><div class="dot" id="status-dot"></div><span id="status-lbl">CORBA</span></div>
+    <button class="btn-sm" onclick="openAdmin()">⚙️ Admin</button>
+    <button class="toggle" onclick="toggleTheme()"><div class="knob"></div></button>
+  </div>
+</nav>
+
+<main>
+  <div class="col-left">
+
+    <!-- DROP ZONE -->
+    <div>
+      <div class="drop" id="dz"
+        ondragover="dz_over(event)" ondragleave="dz_leave()" ondrop="dz_drop(event)"
+        onclick="document.getElementById('file-input').click()">
+        <div class="drop-icon">☁️</div>
+        <h3>Déposez vos fichiers PDF ici</h3>
+        <p>ou cliquez pour parcourir · Max 200MB par fichier</p>
+        <button class="btn-upload" onclick="event.stopPropagation();document.getElementById('file-input').click()">
+          ＋ Choisir des fichiers
+        </button>
+        <div class="tags">
+          <span class="tag">PDF</span><span class="tag">PNG</span>
+          <span class="tag">JPG</span><span class="tag">TXT</span>
+        </div>
+      </div>
+      <input type="file" id="file-input" multiple accept=".pdf,.png,.jpg,.jpeg,.txt" onchange="add_files(this.files)">
+      <div class="file-list" id="file-list"></div>
+    </div>
+
+    <!-- OPÉRATIONS -->
+    <div>
+      <p class="sec-t">Choisissez une opération</p>
+      <p class="sec-s">Cliquez sur une carte pour configurer le traitement</p>
+      <div class="ops-grid">
+        <div class="op" data-op="merge" style="--oc:#6c63ff;--oa:rgba(108,99,255,.08)" onclick="sel('merge')">
+          <div class="op-ico">🔗</div><h4>Fusionner</h4><p>Combiner plusieurs PDF en un seul</p>
+        </div>
+        <div class="op" data-op="split" style="--oc:#ff6b9d;--oa:rgba(255,107,157,.08)" onclick="sel('split')">
+          <div class="op-ico">✂️</div><h4>Découper</h4><p>Diviser en plusieurs parties</p>
+        </div>
+        <div class="op" data-op="extract" style="--oc:#00d4aa;--oa:rgba(0,212,170,.08)" onclick="sel('extract')">
+          <div class="op-ico">📋</div><h4>Extraire pages</h4><p>Sélectionner des pages précises</p>
+        </div>
+        <div class="op" data-op="delete" style="--oc:#ef4444;--oa:rgba(239,68,68,.08)" onclick="sel('delete')">
+          <div class="op-ico">🗑️</div><h4>Supprimer pages</h4><p>Retirer des pages indésirables</p>
+        </div>
+        <div class="op" data-op="password" style="--oc:#ffb347;--oa:rgba(255,179,71,.08)" onclick="sel('password')">
+          <div class="op-ico">🔒</div><h4>Mot de passe</h4><p>Chiffrer ou déverrouiller</p>
+          <span class="op-badge" style="background:rgba(255,179,71,.15);color:#ffb347">AES</span>
+        </div>
+        <div class="op" data-op="image" style="--oc:#4ecdc4;--oa:rgba(78,205,196,.08)" onclick="sel('image')">
+          <div class="op-ico">🖼️</div><h4>→ Image</h4><p>PDF vers PNG, JPEG ou WEBP</p>
+        </div>
+        <div class="op" data-op="text" style="--oc:#a78bfa;--oa:rgba(167,139,250,.08)" onclick="sel('text')">
+          <div class="op-ico">📝</div><h4>Extraire texte</h4><p>Copier le contenu textuel</p>
+          <span class="op-badge" style="background:rgba(167,139,250,.15);color:#a78bfa">OCR</span>
+        </div>
+        <div class="op" data-op="create" style="--oc:#22c55e;--oa:rgba(34,197,94,.08)" onclick="sel('create')">
+          <div class="op-ico">✨</div><h4>Créer PDF</h4><p>Depuis texte ou images</p>
+        </div>
+        <div class="op" data-op="compress" style="--oc:#06b6d4;--oa:rgba(6,182,212,.08)" onclick="sel('compress')">
+          <div class="op-ico">🗜️</div><h4>Compresser</h4><p>Réduire la taille jusqu'à 70%</p>
+          <span class="op-badge" style="background:rgba(6,182,212,.15);color:#06b6d4">Nouveau</span>
+        </div>
+        <div class="op" data-op="rotate" style="--oc:#f97316;--oa:rgba(249,115,22,.08)" onclick="sel('rotate')">
+          <div class="op-ico">🔄</div><h4>Pivoter</h4><p>Corriger l'orientation des pages</p>
+          <span class="op-badge" style="background:rgba(249,115,22,.15);color:#f97316">Nouveau</span>
+        </div>
+        <div class="op" data-op="watermark" style="--oc:#8b5cf6;--oa:rgba(139,92,246,.08)" onclick="sel('watermark')">
+          <div class="op-ico">🌊</div><h4>Filigrane</h4><p>Tamponner CONFIDENTIEL ou autre</p>
+          <span class="op-badge" style="background:rgba(139,92,246,.15);color:#8b5cf6">Nouveau</span>
+        </div>
+        <div class="op" data-op="metadata" style="--oc:#64748b;--oa:rgba(100,116,139,.08)" onclick="sel('metadata')">
+          <div class="op-ico">🔍</div><h4>Métadonnées</h4><p>Analyser les infos du PDF</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANNEAU DYNAMIQUE -->
+    <div id="panels">
+
+      <!-- FUSION -->
+      <div class="panel" id="p-merge">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🔗</div><div><h2>Fusion de PDF</h2><p>Les fichiers seront fusionnés dans l'ordre de la liste</p></div></div>
+        <div class="fg"><label class="fl">Nom du fichier résultant</label><input class="fi2" id="m-out" value="fusion.pdf"></div>
+        <button class="btn-exec" onclick="do_merge()">🔗 Fusionner les PDF</button>
+        <div class="prog" id="m-prog"><div class="prog-info"><span>Fusion en cours via CORBA…</span><span class="prog-pct" id="m-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="m-bar"></div></div></div>
+        <div class="res" id="m-res"></div>
+      </div>
+
+      <!-- SPLIT -->
+      <div class="panel" id="p-split">
+        <div class="panel-hdr"><div style="font-size:1.4rem">✂️</div><div><h2>Découpage</h2><p>Choisissez comment diviser votre PDF</p></div></div>
+        <div class="fg"><label class="fl">Mode</label><select class="fi2" id="sp-mode" onchange="sp_mode()"><option value="parts">N parties égales</option><option value="points">Points de découpe manuels</option><option value="bypage">Une page = un fichier</option></select></div>
+        <div class="fg" id="sp-parts-g"><label class="fl">Nombre de parties</label><input class="fi2" type="number" id="sp-parts" min="2" value="2"></div>
+        <div class="fg" id="sp-pts-g" style="display:none"><label class="fl">Points de découpe (ex: 3, 7, 12)</label><input class="fi2" id="sp-pts" placeholder="Pages où couper"></div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#ff6b9d,#e84393)" onclick="do_split()">✂️ Découper</button>
+        <div class="prog" id="sp-prog"><div class="prog-info"><span>Découpage en cours…</span><span class="prog-pct" id="sp-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="sp-bar"></div></div></div>
+        <div class="res" id="sp-res"></div>
+      </div>
+
+      <!-- EXTRACT -->
+      <div class="panel" id="p-extract">
+        <div class="panel-hdr"><div style="font-size:1.4rem">📋</div><div><h2>Extraction de pages</h2><p>Spécifiez les pages à conserver</p></div></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Pages (ex: 1, 3, 5-9)</label><input class="fi2" id="ex-pgs" placeholder="1, 3, 5-9"></div>
+          <div class="fg"><label class="fl">Nom du fichier</label><input class="fi2" id="ex-out" value="extrait.pdf"></div>
+        </div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#00d4aa,#00a884)" onclick="do_extract()">📋 Extraire</button>
+        <div class="prog" id="ex-prog"><div class="prog-info"><span>Extraction…</span><span class="prog-pct" id="ex-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="ex-bar"></div></div></div>
+        <div class="res" id="ex-res"></div>
+      </div>
+
+      <!-- DELETE -->
+      <div class="panel" id="p-delete">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🗑️</div><div><h2>Suppression de pages</h2><p>Indiquez les pages à retirer</p></div></div>
+        <div class="fg"><label class="fl">Pages à supprimer (ex: 2, 5, 8-10)</label><input class="fi2" id="dl-pgs" placeholder="2, 5, 8-10"></div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#ef4444,#dc2626)" onclick="do_delete()">🗑️ Supprimer les pages</button>
+        <div class="prog" id="dl-prog"><div class="prog-info"><span>Suppression…</span><span class="prog-pct" id="dl-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="dl-bar"></div></div></div>
+        <div class="res" id="dl-res"></div>
+      </div>
+
+      <!-- PASSWORD -->
+      <div class="panel" id="p-password">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🔒</div><div><h2>Mot de passe</h2><p>Protéger ou déverrouiller un PDF</p></div></div>
+        <div class="fg"><label class="fl">Action</label><select class="fi2" id="pw-action" onchange="pw_toggle()"><option value="add">Ajouter un mot de passe</option><option value="remove">Retirer le mot de passe</option></select></div>
+        <div class="fg"><label class="fl" id="pw-label">Nouveau mot de passe</label><input class="fi2" type="password" id="pw-val" placeholder="Minimum 4 caractères"></div>
+        <div class="f2">
+          <label class="chk"><input type="checkbox" id="pw-print" checked><span>Autoriser l'impression</span></label>
+          <label class="chk"><input type="checkbox" id="pw-copy"><span>Autoriser la copie</span></label>
+        </div>
+        <br>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#ffb347,#ff8c00)" onclick="do_password()">🔒 Appliquer</button>
+        <div class="prog" id="pw-prog"><div class="prog-info"><span>Chiffrement AES…</span><span class="prog-pct" id="pw-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="pw-bar"></div></div></div>
+        <div class="res" id="pw-res"></div>
+      </div>
+
+      <!-- IMAGE -->
+      <div class="panel" id="p-image">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🖼️</div><div><h2>PDF → Image</h2><p>Conversion haute résolution</p></div></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Format</label><select class="fi2" id="img-fmt"><option value="PNG">PNG (sans perte)</option><option value="JPEG">JPEG (compressé)</option></select></div>
+          <div class="fg"><label class="fl">Résolution (DPI)</label><select class="fi2" id="img-dpi"><option value="72">72 DPI (Web)</option><option value="150" selected>150 DPI (Standard)</option><option value="300">300 DPI (Impression)</option></select></div>
+        </div>
+        <div class="fg"><label class="fl">Pages spécifiques (vide = toutes)</label><input class="fi2" id="img-pgs" placeholder="Ex: 1, 3 ou vide pour toutes"></div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#4ecdc4,#2ecc71)" onclick="do_image()">🖼️ Convertir</button>
+        <div class="prog" id="img-prog"><div class="prog-info"><span>Rendu des pages…</span><span class="prog-pct" id="img-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="img-bar"></div></div></div>
+        <div class="res" id="img-res"></div>
+      </div>
+
+      <!-- TEXT -->
+      <div class="panel" id="p-text">
+        <div class="panel-hdr"><div style="font-size:1.4rem">📝</div><div><h2>Extraction de texte</h2><p>Récupérer le contenu textuel du PDF</p></div></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Page spécifique (vide = tout)</label><input class="fi2" type="number" id="tx-pg" placeholder="Ex: 1"></div>
+          <div class="fg"><label class="fl">Langue OCR</label><select class="fi2" id="tx-lang"><option value="fra">Français</option><option value="eng">Anglais</option></select></div>
+        </div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#a78bfa,#7c3aed)" onclick="do_text()">📝 Extraire le texte</button>
+        <div class="prog" id="tx-prog"><div class="prog-info"><span>Analyse du document…</span><span class="prog-pct" id="tx-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="tx-bar"></div></div></div>
+        <div class="res" id="tx-res"></div>
+      </div>
+
+      <!-- CREATE -->
+      <div class="panel" id="p-create">
+        <div class="panel-hdr"><div style="font-size:1.4rem">✨</div><div><h2>Créer un PDF</h2><p>Depuis du texte ou des images</p></div></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Titre</label><input class="fi2" id="cr-title" placeholder="Mon Document"></div>
+          <div class="fg"><label class="fl">Auteur</label><input class="fi2" id="cr-author" placeholder="Votre nom"></div>
+        </div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Format</label><select class="fi2" id="cr-sz"><option value="A4">A4</option><option value="LETTER">Letter</option></select></div>
+          <div class="fg"><label class="fl">Taille police</label><select class="fi2" id="cr-fsz"><option value="10">10pt</option><option value="12" selected>12pt</option><option value="14">14pt</option><option value="16">16pt</option></select></div>
+        </div>
+        <div class="fg"><label class="fl">Contenu</label><textarea class="fi2" id="cr-content" placeholder="Saisissez votre texte ici…"></textarea></div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#22c55e,#16a34a)" onclick="do_create()">✨ Créer le PDF</button>
+        <div class="prog" id="cr-prog"><div class="prog-info"><span>Génération…</span><span class="prog-pct" id="cr-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="cr-bar"></div></div></div>
+        <div class="res" id="cr-res"></div>
+      </div>
+
+      <!-- COMPRESS -->
+      <div class="panel" id="p-compress">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🗜️</div><div><h2>Compression PDF</h2><p>Réduire la taille sans perte visible</p></div></div>
+        <div class="fg"><label class="fl">Niveau de compression</label>
+          <select class="fi2" id="cmp-lvl">
+            <option value="low">Faible — meilleure qualité</option>
+            <option value="medium" selected>Moyen — équilibre qualité/taille</option>
+            <option value="high">Fort — taille minimale</option>
+          </select>
+        </div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#06b6d4,#0891b2)" onclick="do_compress()">🗜️ Compresser</button>
+        <div class="prog" id="cmp-prog"><div class="prog-info"><span>Compression en cours…</span><span class="prog-pct" id="cmp-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="cmp-bar"></div></div></div>
+        <div class="res" id="cmp-res"></div>
+      </div>
+
+      <!-- ROTATE -->
+      <div class="panel" id="p-rotate">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🔄</div><div><h2>Rotation des pages</h2><p>Corriger l'orientation</p></div></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Angle de rotation</label>
+            <select class="fi2" id="rot-angle">
+              <option value="90">90° (sens horaire)</option>
+              <option value="180">180° (retourner)</option>
+              <option value="270">270° (sens anti-horaire)</option>
+            </select>
+          </div>
+          <div class="fg"><label class="fl">Pages (vide = toutes)</label><input class="fi2" id="rot-pgs" placeholder="Ex: 1, 3-5"></div>
+        </div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#f97316,#ea580c)" onclick="do_rotate()">🔄 Pivoter</button>
+        <div class="prog" id="rot-prog"><div class="prog-info"><span>Rotation en cours…</span><span class="prog-pct" id="rot-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="rot-bar"></div></div></div>
+        <div class="res" id="rot-res"></div>
+      </div>
+
+      <!-- WATERMARK -->
+      <div class="panel" id="p-watermark">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🌊</div><div><h2>Filigrane</h2><p>Apposer un texte en diagonale sur chaque page</p></div></div>
+        <div class="fg"><label class="fl">Texte du filigrane</label><input class="fi2" id="wm-text" value="CONFIDENTIEL" placeholder="CONFIDENTIEL, BROUILLON…"></div>
+        <div class="f2">
+          <div class="fg"><label class="fl">Couleur</label>
+            <select class="fi2" id="wm-color">
+              <option value="gray">Gris</option>
+              <option value="red">Rouge</option>
+              <option value="blue">Bleu</option>
+              <option value="green">Vert</option>
+            </select>
+          </div>
+          <div class="fg"><label class="fl">Opacité</label>
+            <select class="fi2" id="wm-opacity">
+              <option value="0.15">Légère</option>
+              <option value="0.3" selected>Normale</option>
+              <option value="0.5">Forte</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)" onclick="do_watermark()">🌊 Appliquer le filigrane</button>
+        <div class="prog" id="wm-prog"><div class="prog-info"><span>Application filigrane…</span><span class="prog-pct" id="wm-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="wm-bar"></div></div></div>
+        <div class="res" id="wm-res"></div>
+      </div>
+
+      <!-- METADATA -->
+      <div class="panel" id="p-metadata">
+        <div class="panel-hdr"><div style="font-size:1.4rem">🔍</div><div><h2>Métadonnées</h2><p>Analyser les informations du fichier PDF</p></div></div>
+        <button class="btn-exec" style="background:linear-gradient(135deg,#64748b,#475569)" onclick="do_metadata()">🔍 Analyser</button>
+        <div class="prog" id="md-prog"><div class="prog-info"><span>Lecture des métadonnées…</span><span class="prog-pct" id="md-pct">0%</span></div><div class="prog-track"><div class="prog-bar" id="md-bar"></div></div></div>
+        <div class="res" id="md-res"></div>
+      </div>
+
+    </div><!-- /panels -->
+  </div><!-- /col-left -->
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- INFOS FICHIER + SUGGESTIONS -->
+    <div class="suggest-box">
+      <h3>💡 Suggestions intelligentes</h3>
+      <p>Uploadez un PDF pour recevoir des suggestions personnalisées</p>
+      <div class="sug-list" id="sug-list">
+        <div class="sug-placeholder">Aucun fichier sélectionné</div>
+      </div>
+    </div>
+
+    <!-- FICHIERS RÉCENTS -->
+    <div class="suggest-box">
+      <h3>📁 Fichiers traités</h3>
+      <p>Vos derniers fichiers générés (24h)</p>
+      <div id="recent-files">
+        <div class="sug-placeholder">Aucun fichier traité</div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- TOASTS -->
+<div id="toasts"></div>
+
+<!-- ADMIN DRAWER -->
+<div class="admin-overlay" id="admin-overlay" onclick="closeAdmin(event)">
+  <div class="admin-drawer" onclick="event.stopPropagation()">
+    <div class="adm-hdr">
+      <h2>⚙️ Administration</h2>
+      <button class="adm-close" onclick="closeAdmin()">✕</button>
+    </div>
+    <div class="adm-tabs">
+      <button class="adm-tab on" onclick="adm_tab('dash',this)">📊 Dashboard</button>
+      <button class="adm-tab" onclick="adm_tab('files',this)">📁 Fichiers</button>
+      <button class="adm-tab" onclick="adm_tab('logs',this)">📋 Logs</button>
+      <button class="adm-tab" onclick="adm_tab('server',this)">🖥️ Serveur</button>
+    </div>
+    <div class="adm-content">
+
+      <!-- DASHBOARD -->
+      <div class="adm-section on" id="adm-dash">
+        <div class="stats-cards" id="adm-stats-cards">
+          <div class="stat-card"><div class="v" id="sc-total">–</div><div class="l">Opérations</div></div>
+          <div class="stat-card"><div class="v" id="sc-files">–</div><div class="l">Fichiers stockés</div></div>
+          <div class="stat-card"><div class="v" id="sc-size">–</div><div class="l">Taille totale</div></div>
+          <div class="stat-card"><div class="v" id="sc-ok">–</div><div class="l">Succès</div></div>
+          <div class="stat-card"><div class="v" id="sc-err">–</div><div class="l">Erreurs</div></div>
+          <div class="stat-card"><div class="v" id="sc-up">–</div><div class="l">Uptime</div></div>
+        </div>
+        <h3 style="font-size:.9rem;margin-bottom:.75rem;color:var(--t2)">Opérations par type</h3>
+        <div id="adm-ops-chart"></div>
+      </div>
+
+      <!-- FICHIERS -->
+      <div class="adm-section" id="adm-files">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <span style="font-size:.85rem;color:var(--t2)" id="adm-files-count">Chargement…</span>
+          <button class="btn-danger" onclick="adm_clear_files()">🗑️ Tout supprimer</button>
+        </div>
+        <div id="adm-files-table"></div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="adm-section" id="adm-logs">
+        <div id="adm-logs-table"></div>
+      </div>
+
+      <!-- SERVEUR -->
+      <div class="adm-section" id="adm-server">
+        <div class="fi-box" id="adm-server-info" style="margin-bottom:0"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8080/api';
+let uploadedFiles = [];
+let lastFileId = null;
+
+// ════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => { checkHealth(); setInterval(checkHealth, 30000); });
+
+async function checkHealth() {
+  try {
+    const r = await fetch(API+'/pdf/health', {signal: AbortSignal.timeout(3000)});
+    const d = await r.json();
+    const ok = d.status === 'UP';
+    document.getElementById('status-dot').style.background = ok ? 'var(--ok)' : 'var(--err)';
+    document.getElementById('status-lbl').textContent = ok ? 'CORBA ✓' : 'CORBA ✗';
+  } catch { document.getElementById('status-dot').style.background = 'var(--err)'; }
+}
+
+// ════════════════════════════════════════════════════
+// DRAG & DROP
+// ════════════════════════════════════════════════════
+function dz_over(e) { e.preventDefault(); document.getElementById('dz').classList.add('over'); }
+function dz_leave() { document.getElementById('dz').classList.remove('over'); }
+function dz_drop(e) { e.preventDefault(); dz_leave(); add_files(e.dataTransfer.files); }
+function add_files(fl) {
+  uploadedFiles = [...uploadedFiles, ...Array.from(fl)];
+  render_files();
+  if (fl.length > 0) {
+    toast('info', fl.length + ' fichier(s) ajouté(s)');
+    // Analyser le premier PDF pour suggestions
+    const pdfs = Array.from(fl).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    if (pdfs.length > 0) analyzePDF(pdfs[0]);
+  }
+}
+function remove_file(i) { uploadedFiles.splice(i, 1); render_files(); }
+function render_files() {
+  const c = document.getElementById('file-list');
+  c.innerHTML = uploadedFiles.map((f,i) => `
+    <div class="fi">
+      <div class="fi-ico">📄</div>
+      <div class="fi-info"><div class="fi-name">${f.name}</div><div class="fi-size">${fmtSz(f.size)}</div></div>
+      <button class="fi-del" onclick="remove_file(${i})" title="Retirer">✕</button>
+    </div>`).join('');
+}
+
+// ════════════════════════════════════════════════════
+// SUGGESTIONS
+// ════════════════════════════════════════════════════
+async function analyzePDF(file) {
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const r = await fetch(API+'/pdf/suggest', {method:'POST', body:fd});
+    const d = await r.json();
+    if (!d.success) return;
+    const {fileInfo, suggestions} = d;
+    // Afficher infos fichier
+    let html = `<div class="fi-box">
+      <div class="fi-row"><span class="fi-key">📄 Fichier</span><span class="fi-val">${fileInfo.filename}</span></div>
+      <div class="fi-row"><span class="fi-key">📃 Pages</span><span class="fi-val">${fileInfo.pages}</span></div>
+      <div class="fi-row"><span class="fi-key">💾 Taille</span><span class="fi-val">${fileInfo.sizeMb} MB</span></div>
+      <div class="fi-row"><span class="fi-key">🔒 Chiffré</span><span class="fi-val">${fileInfo.encrypted ? 'Oui' : 'Non'}</span></div>
+      <div class="fi-row"><span class="fi-key">📝 Texte</span><span class="fi-val">${fileInfo.hasText ? 'Détecté' : 'Non détecté'}</span></div>
+    </div>`;
+    html += suggestions.map(s => `
+      <div class="sug" onclick="sel('${s.action}')">
+        <div class="sug-ico">${s.icon}</div>
+        <div><div class="sug-t">${s.title}</div><div class="sug-d">${s.desc}</div></div>
+      </div>`).join('');
+    const sl = document.getElementById('sug-list');
+    sl.innerHTML = html;
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════════════════
+// SÉLECTION OPÉRATION
+// ════════════════════════════════════════════════════
+function sel(op) {
+  document.querySelectorAll('.op').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('visible'));
+  const card = document.querySelector(`[data-op="${op}"]`);
+  const panel = document.getElementById('p-'+op);
+  if (card) card.classList.add('active');
+  if (panel) { panel.classList.add('visible'); panel.scrollIntoView({behavior:'smooth',block:'start'}); }
+}
+
+function sp_mode() {
+  const m = document.getElementById('sp-mode').value;
+  document.getElementById('sp-parts-g').style.display = m==='parts' ? 'block' : 'none';
+  document.getElementById('sp-pts-g').style.display = m==='points' ? 'block' : 'none';
+}
+function pw_toggle() {
+  const add = document.getElementById('pw-action').value === 'add';
+  document.getElementById('pw-label').textContent = add ? 'Nouveau mot de passe' : 'Mot de passe actuel';
+}
+
+// ════════════════════════════════════════════════════
+// PROGRESS ANIMATION
+// ════════════════════════════════════════════════════
+function animProg(barId, pctId, progId) {
+  document.getElementById(progId).classList.add('on');
+  let p = 0;
+  const bar = document.getElementById(barId);
+  const lbl = document.getElementById(pctId);
+  const iv = setInterval(() => {
+    p = Math.min(p + Math.random()*10, 88);
+    bar.style.width = p+'%'; lbl.textContent = Math.floor(p)+'%';
+  }, 200);
+  return {
+    done: () => { clearInterval(iv); bar.style.width='100%'; lbl.textContent='100%'; setTimeout(()=>document.getElementById(progId).classList.remove('on'),700); },
+    fail: () => { clearInterval(iv); bar.style.background='var(--err)'; }
+  };
+}
+
+// ════════════════════════════════════════════════════
+// RÉSULTAT : DOWNLOAD / MODIFY / DELETE
+// ════════════════════════════════════════════════════
+function showResult(resId, ok, html) {
+  const b = document.getElementById(resId);
+  b.className = 'res on '+(ok?'ok':'ko');
+  b.innerHTML = html;
+}
+
+function resultActions(fid, filename, op, resId) {
+  lastFileId = fid;
+  refreshRecent();
+  return `<div class="res-actions">
+    <a class="btn-dl" href="${API}/pdf/download/${fid}" download="${filename}">⬇️ Télécharger</a>
+    <button class="btn-mod" onclick="sel('${op}');toast('info','Importez le fichier résultant pour le retraiter')">✏️ Modifier</button>
+    <button class="btn-trash" onclick="delFile('${fid}','${resId}')">🗑️ Supprimer</button>
+  </div>`;
+}
+
+async function delFile(fid, resId) {
+  try {
+    const r = await fetch(API+'/pdf/files/'+fid, {method:'DELETE'});
+    const d = await r.json();
+    if (d.success) {
+      const box = document.getElementById(resId);
+      if (box) box.innerHTML = '<div style="padding:1rem;color:var(--t2);font-size:.85rem">✓ Fichier supprimé du serveur</div>';
+      toast('ok','Fichier supprimé');
+      refreshRecent();
+    }
+  } catch(e) { toast('err','Erreur suppression'); }
+}
+
+function refreshRecent() {
+  fetch(API+'/admin/files').then(r=>r.json()).then(d => {
+    const c = document.getElementById('recent-files');
+    if (!d.files || d.files.length === 0) {
+      c.innerHTML = '<div class="sug-placeholder">Aucun fichier traité</div>'; return;
+    }
+    c.innerHTML = d.files.slice(0,6).map(f => `
+      <div class="fi" style="margin-bottom:.4rem">
+        <div class="fi-ico" style="font-size:.9rem;background:var(--bg3)">${opIcon(f.operation)}</div>
+        <div class="fi-info"><div class="fi-name">${f.filename}</div><div class="fi-size">${f.operation} · ${fmtSz(f.size)} · ${f.createdAt}</div></div>
+        <div style="display:flex;gap:4px">
+          <a href="${API}/pdf/download/${f.id}" title="Télécharger" style="color:var(--ok);text-decoration:none;padding:4px;font-size:.85rem">⬇️</a>
+          <button class="fi-del" onclick="delFile('${f.id}','')" title="Supprimer">🗑️</button>
+        </div>
+      </div>`).join('');
+  }).catch(()=>{});
+}
+function opIcon(op) {
+  const m={'Fusion':'🔗','Découpage':'✂️','Extraction':'📋','Suppression':'🗑️','Protection':'🔒','Conversion image':'🖼️','Extraction texte':'📝','Création PDF':'✨','Compression':'🗜️','Rotation':'🔄','Filigrane':'🌊'};
+  return m[op] || '📄';
+}
+
+// ════════════════════════════════════════════════════
+// OPÉRATIONS
+// ════════════════════════════════════════════════════
+function getFile() {
+  if (!uploadedFiles.length) { toast('err','Veuillez d\'abord sélectionner un fichier'); return null; }
+  return uploadedFiles[0];
+}
+function parsePages(s) {
+  const pages = new Set();
+  (s||'').split(',').forEach(p => {
+    p = p.trim();
+    if (p.includes('-')) { const [a,b]=p.split('-').map(Number); for(let i=a;i<=b;i++) pages.add(i); }
+    else if (p) pages.add(parseInt(p));
+  });
+  return [...pages].sort((a,b)=>a-b);
+}
+
+async function do_merge() {
+  if (uploadedFiles.length < 2) { toast('err','Sélectionnez au moins 2 fichiers PDF'); return; }
+  const pg = animProg('m-bar','m-pct','m-prog');
+  const fd = new FormData();
+  uploadedFiles.forEach(f => fd.append('files', f));
+  fd.append('outputName', document.getElementById('m-out').value);
+  try {
+    const r = await fetch(API+'/pdf/merge', {method:'POST', body:fd});
+    pg.done();
+    if (r.ok) {
+      const fid = r.headers.get('X-File-Id')||'';
+      const sz = r.headers.get('X-File-Size')||'?';
+      const fn = document.getElementById('m-out').value;
+      await r.blob(); // consommer
+      showResult('m-res', true, `<div class="res-hdr">✅<h4>Fusion réussie — ${uploadedFiles.length} fichiers</h4></div>
+        <div class="res-body">${resultActions(fid,fn,'merge','m-res')}
+        <div class="stats-row"><div class="stat"><div class="stat-v">${uploadedFiles.length}</div><div class="stat-l">Fichiers</div></div>
+        <div class="stat"><div class="stat-v">${fmtSz(parseInt(sz))}</div><div class="stat-l">Taille</div></div></div></div>`);
+      refreshRecent();
+      if (fid) dlFile(fid, fn);
+      toast('ok', 'PDF fusionné téléchargé !');
+    } else { pg.fail(); const e=await r.json(); showResult('m-res',false,errHtml(e.error)); toast('err',e.error); }
+  } catch(e) { pg.fail(); toast('err','Erreur serveur'); }
+}
+
+async function do_split() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('sp-bar','sp-pct','sp-prog');
+  const fd = new FormData(); fd.append('file', f);
+  const mode = document.getElementById('sp-mode').value;
+  if (mode==='parts') fd.append('numberOfParts', document.getElementById('sp-parts').value);
+  else if (mode==='points') parsePages(document.getElementById('sp-pts').value).forEach(p=>fd.append('splitPoints',p));
+  else fd.append('byPage','true');
+  try {
+    const r = await fetch(API+'/pdf/split', {method:'POST', body:fd});
+    pg.done();
+    const d = await r.json();
+    if (d.success) {
+      const partsHtml = `<div class="parts-grid">${d.parts.map(p=>`
+        <div class="part-row">
+          <span>📄 ${p.filename} <span style="color:var(--t3)">(${p.description})</span></span>
+          <div style="display:flex;gap:6px">
+            <a class="btn-dl" style="padding:5px 12px;font-size:.75rem" href="${API}/pdf/download/${p.fileId}" download="${p.filename}">⬇️</a>
+            <button class="btn-trash" style="padding:5px 10px;font-size:.75rem" onclick="delFile('${p.fileId}','')">🗑️</button>
+          </div>
+        </div>`).join('')}</div>`;
+      showResult('sp-res',true,`<div class="res-hdr">✅<h4>${d.partsCount} parties créées</h4></div><div class="res-body">${partsHtml}</div>`);
+      refreshRecent(); toast('ok', d.partsCount+' parties créées !');
+    } else { pg.fail(); showResult('sp-res',false,errHtml(d.error)); toast('err',d.error||'Erreur'); }
+  } catch(e) { pg.fail(); toast('err','Erreur serveur'); }
+}
+
+async function do_extract() {
+  const f = getFile(); if (!f) return;
+  const pgs = document.getElementById('ex-pgs').value;
+  if (!pgs.trim()) { toast('err','Indiquez les pages à extraire'); return; }
+  const pg = animProg('ex-bar','ex-pct','ex-prog');
+  const fd = new FormData(); fd.append('file',f);
+  parsePages(pgs).forEach(p=>fd.append('pages',p));
+  fd.append('outputName', document.getElementById('ex-out').value);
+  await doSimple(fd,'/pdf/extract-pages','ex-bar','ex-pct','ex-prog','ex-res','extract','Extraction réussie',pg);
+}
+
+async function do_delete() {
+  const f = getFile(); if (!f) return;
+  const pgs = document.getElementById('dl-pgs').value;
+  if (!pgs.trim()) { toast('err','Indiquez les pages à supprimer'); return; }
+  const pg = animProg('dl-bar','dl-pct','dl-prog');
+  const fd = new FormData(); fd.append('file',f);
+  parsePages(pgs).forEach(p=>fd.append('pages',p));
+  await doSimple(fd,'/pdf/delete-pages','dl-bar','dl-pct','dl-prog','dl-res','delete','Pages supprimées',pg);
+}
+
+async function do_password() {
+  const f = getFile(); if (!f) return;
+  const action = document.getElementById('pw-action').value;
+  const pwd = document.getElementById('pw-val').value;
+  if (!pwd || pwd.length<4) { toast('err','Mot de passe trop court (min 4 caractères)'); return; }
+  const pg = animProg('pw-bar','pw-pct','pw-prog');
+  const fd = new FormData(); fd.append('file',f); fd.append('password',pwd);
+  const ep = action==='add' ? '/pdf/add-password' : '/pdf/remove-password';
+  await doSimple(fd,ep,'pw-bar','pw-pct','pw-prog','pw-res','password',action==='add'?'PDF protégé (AES)':'PDF déverrouillé',pg);
+}
+
+async function do_image() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('img-bar','img-pct','img-prog');
+  const fd = new FormData(); fd.append('file',f);
+  fd.append('format', document.getElementById('img-fmt').value);
+  fd.append('dpi', document.getElementById('img-dpi').value);
+  parsePages(document.getElementById('img-pgs').value).forEach(p=>fd.append('pages',p));
+  try {
+    const r = await fetch(API+'/pdf/to-images', {method:'POST', body:fd});
+    pg.done();
+    if (r.ok) {
+      const fid = r.headers.get('X-File-Id')||'';
+      const cnt = r.headers.get('X-Image-Count')||'1';
+      const ct = r.headers.get('Content-Type')||'';
+      const isZip = ct.includes('zip');
+      const fname = f.name.replace('.pdf','')+(isZip?'_images.zip':'_page1.'+document.getElementById('img-fmt').value.toLowerCase());
+      await r.blob();
+      showResult('img-res',true,`<div class="res-hdr">✅<h4>${cnt} image(s) générée(s)</h4></div>
+        <div class="res-body">${resultActions(fid,fname,'image','img-res')}
+        <p style="font-size:.8rem;color:var(--t2)">Format: ${document.getElementById('img-fmt').value} · ${document.getElementById('img-dpi').value} DPI${isZip?' · Archive ZIP':''}</p></div>`);
+      refreshRecent(); if(fid) dlFile(fid,fname); toast('ok',cnt+' image(s) prête(s)');
+    } else { pg.fail(); const e=await r.json(); showResult('img-res',false,errHtml(e.error)); toast('err',e.error); }
+  } catch(e) { pg.fail(); toast('err','Erreur'); }
+}
+
+async function do_text() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('tx-bar','tx-pct','tx-prog');
+  const fd = new FormData(); fd.append('file',f);
+  const pgn = document.getElementById('tx-pg').value;
+  if (pgn) fd.append('page', pgn);
+  try {
+    const r = await fetch(API+'/pdf/extract-text', {method:'POST', body:fd});
+    pg.done();
+    const d = await r.json();
+    if (d.success) {
+      const prev = (d.text||'').substring(0,800)+(d.text.length>800?'\n\n[…'+d.text.length+' caractères au total]':'');
+      showResult('tx-res',true,`<div class="res-hdr">✅<h4>Texte extrait</h4></div>
+        <div class="res-body">
+          <div class="stats-row">
+            <div class="stat"><div class="stat-v">${(d.wordCount||0).toLocaleString()}</div><div class="stat-l">Mots</div></div>
+            <div class="stat"><div class="stat-v">${(d.characterCount||0).toLocaleString()}</div><div class="stat-l">Caractères</div></div>
+            <div class="stat"><div class="stat-v">${d.language||'?'}</div><div class="stat-l">Langue</div></div>
+          </div>
+          <div class="res-actions">
+            <a class="btn-dl" href="${API}/pdf/download/${d.textFileId}" download="${f.name.replace('.pdf','.txt')}">⬇️ Télécharger .txt</a>
+            <button class="btn-mod" onclick="navigator.clipboard.writeText(${JSON.stringify(d.text)});toast('ok','Texte copié !')">📋 Copier</button>
+            <button class="btn-trash" onclick="delFile('${d.textFileId}','tx-res')">🗑️ Supprimer</button>
+          </div>
+          <div class="text-pre">${(prev||'(aucun texte détecté)').replace(/</g,'&lt;')}</div>
+        </div>`);
+      refreshRecent(); toast('ok', (d.wordCount||0)+' mots extraits');
+    } else { pg.fail(); showResult('tx-res',false,errHtml(d.error)); toast('err',d.error); }
+  } catch(e) { pg.fail(); toast('err','Erreur'); }
+}
+
+async function do_create() {
+  const content = document.getElementById('cr-content').value;
+  if (!content.trim()) { toast('err','Le contenu ne peut pas être vide'); return; }
+  const pg = animProg('cr-bar','cr-pct','cr-prog');
+  const fd = new FormData();
+  fd.append('content',content);
+  fd.append('title', document.getElementById('cr-title').value||'Document');
+  fd.append('author', document.getElementById('cr-author').value);
+  fd.append('pageSize', document.getElementById('cr-sz').value);
+  fd.append('fontSize', document.getElementById('cr-fsz').value);
+  await doSimple(fd,'/pdf/create-from-text','cr-bar','cr-pct','cr-prog','cr-res','create','PDF créé',pg);
+}
+
+async function do_compress() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('cmp-bar','cmp-pct','cmp-prog');
+  const fd = new FormData(); fd.append('file',f);
+  fd.append('level', document.getElementById('cmp-lvl').value);
+  try {
+    const r = await fetch(API+'/pdf/compress', {method:'POST', body:fd});
+    pg.done();
+    if (r.ok) {
+      const fid = r.headers.get('X-File-Id')||'';
+      const ratio = r.headers.get('X-Compression-Ratio')||'?';
+      const origSize = parseInt(r.headers.get('X-Original-Size')||'0');
+      const fname = f.name.replace('.pdf','')+'_compressé.pdf';
+      const blob = await r.blob();
+      showResult('cmp-res',true,`<div class="res-hdr">✅<h4>Compression réussie — ${ratio}% de réduction</h4></div>
+        <div class="res-body">
+          ${resultActions(fid,fname,'compress','cmp-res')}
+          <div class="stats-row">
+            <div class="stat"><div class="stat-v">${fmtSz(origSize)}</div><div class="stat-l">Avant</div></div>
+            <div class="stat"><div class="stat-v">${fmtSz(blob.size)}</div><div class="stat-l">Après</div></div>
+            <div class="stat"><div class="stat-v">${ratio}%</div><div class="stat-l">Réduction</div></div>
+          </div>
+        </div>`);
+      refreshRecent(); dlFile(fid,fname); toast('ok','PDF compressé : -'+ratio+'% !');
+    } else { pg.fail(); const e=await r.json(); showResult('cmp-res',false,errHtml(e.error)); toast('err',e.error); }
+  } catch(e) { pg.fail(); toast('err','Erreur'); }
+}
+
+async function do_rotate() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('rot-bar','rot-pct','rot-prog');
+  const fd = new FormData(); fd.append('file',f);
+  fd.append('angle', document.getElementById('rot-angle').value);
+  parsePages(document.getElementById('rot-pgs').value).forEach(p=>fd.append('pages',p));
+  await doSimple(fd,'/pdf/rotate','rot-bar','rot-pct','rot-prog','rot-res','rotate','Pages pivotées',pg);
+}
+
+async function do_watermark() {
+  const f = getFile(); if (!f) return;
+  const txt = document.getElementById('wm-text').value;
+  if (!txt.trim()) { toast('err','Entrez le texte du filigrane'); return; }
+  const pg = animProg('wm-bar','wm-pct','wm-prog');
+  const fd = new FormData(); fd.append('file',f);
+  fd.append('text', txt);
+  fd.append('color', document.getElementById('wm-color').value);
+  fd.append('opacity', document.getElementById('wm-opacity').value);
+  await doSimple(fd,'/pdf/watermark','wm-bar','wm-pct','wm-prog','wm-res','watermark','Filigrane appliqué',pg);
+}
+
+async function do_metadata() {
+  const f = getFile(); if (!f) return;
+  const pg = animProg('md-bar','md-pct','md-prog');
+  const fd = new FormData(); fd.append('file',f);
+  try {
+    const r = await fetch(API+'/pdf/metadata', {method:'POST', body:fd});
+    pg.done();
+    const d = await r.json();
+    if (d.pageCount !== undefined) {
+      showResult('md-res',true,`<div class="res-hdr">✅<h4>Métadonnées analysées</h4></div>
+        <div class="res-body"><div class="fi-box">
+          ${mkRow('📄 Fichier', d.filename)}
+          ${mkRow('📃 Pages', d.pageCount)}
+          ${mkRow('💾 Taille', fmtSz(d.fileSize)+' ('+d.sizeMb+' MB)')}
+          ${mkRow('🔒 Chiffré', d.isEncrypted?'Oui ⚠️':'Non')}
+          ${mkRow('📌 Titre', d.title||'—')}
+          ${mkRow('✍️ Auteur', d.author||'—')}
+          ${mkRow('🏷️ Sujet', d.subject||'—')}
+          ${mkRow('🔧 Créateur', d.creator||'—')}
+          ${mkRow('📅 Créé le', d.createdAt||'—')}
+        </div></div>`);
+    } else { pg.fail(); showResult('md-res',false,errHtml(d.error)); toast('err',d.error); }
+  } catch(e) { pg.fail(); toast('err','Erreur'); }
+}
+
+async function doSimple(fd, endpoint, barId, pctId, progId, resId, op, label, pg) {
+  try {
+    const r = await fetch(API+endpoint, {method:'POST', body:fd});
+    pg.done();
+    if (r.ok) {
+      const fid = r.headers.get('X-File-Id')||'';
+      const sz = r.headers.get('X-File-Size')||'?';
+      const cd = r.headers.get('Content-Disposition')||'';
+      const fn = cd.match(/filename="([^"]+)"/)?.[1] || 'résultat.pdf';
+      await r.blob();
+      showResult(resId,true,`<div class="res-hdr">✅<h4>${label}</h4></div>
+        <div class="res-body">${resultActions(fid,fn,op,resId)}
+        <p style="font-size:.8rem;color:var(--t2)">Fichier : ${fn} · ${fmtSz(parseInt(sz))}</p></div>`);
+      refreshRecent(); if(fid) dlFile(fid,fn); toast('ok', label+' !');
+    } else { pg.fail(); const e=await r.json(); showResult(resId,false,errHtml(e.error)); toast('err',e.error||'Erreur'); }
+  } catch(e) { pg.fail(); toast('err','Erreur serveur'); }
+}
+
+function dlFile(fid, fn) {
+  const a = document.createElement('a');
+  a.href = API+'/pdf/download/'+fid;
+  a.download = fn; a.click();
+}
+
+// ════════════════════════════════════════════════════
+// ADMIN
+// ════════════════════════════════════════════════════
+function openAdmin() {
+  document.getElementById('admin-overlay').classList.add('on');
+  loadAdminDash(); loadAdminFiles(); loadAdminLogs(); loadAdminServer();
+}
+function closeAdmin(e) {
+  if (!e || e.target === document.getElementById('admin-overlay'))
+    document.getElementById('admin-overlay').classList.remove('on');
+}
+function adm_tab(tab, btn) {
+  document.querySelectorAll('.adm-tab').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll('.adm-section').forEach(s=>s.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('adm-'+tab).classList.add('on');
+}
+
+async function loadAdminDash() {
+  try {
+    const d = await fetch(API+'/admin/stats').then(r=>r.json());
+    document.getElementById('sc-total').textContent = d.operationsTotal||0;
+    document.getElementById('sc-files').textContent = d.filesStored||0;
+    document.getElementById('sc-size').textContent = (d.totalSizeMb||0)+' MB';
+    document.getElementById('sc-ok').textContent = d.operationsSuccess||0;
+    document.getElementById('sc-err').textContent = d.operationsErrors||0;
+    document.getElementById('sc-up').textContent = fmtUptime(d.uptimeSeconds||0);
+    // Mini chart par type
+    const ops = d.operationsByType||{};
+    const total = Object.values(ops).reduce((a,b)=>a+b,0)||1;
+    document.getElementById('adm-ops-chart').innerHTML = Object.entries(ops).map(([k,v])=>`
+      <div style="margin-bottom:.5rem">
+        <div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:3px">
+          <span>${k}</span><span style="color:var(--acc)">${v}</span>
+        </div>
+        <div style="height:5px;background:var(--bg3);border-radius:3px;overflow:hidden">
+          <div style="height:100%;width:${Math.round(v/total*100)}%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:3px"></div>
+        </div>
+      </div>`).join('') || '<p style="color:var(--t3);font-size:.82rem">Aucune opération effectuée</p>';
+  } catch(e) {}
+}
+
+async function loadAdminFiles() {
+  try {
+    const d = await fetch(API+'/admin/files').then(r=>r.json());
+    document.getElementById('adm-files-count').textContent = d.total+' fichier(s) stocké(s)';
+    if (!d.files || !d.files.length) {
+      document.getElementById('adm-files-table').innerHTML = '<div class="adm-empty">📭 Aucun fichier stocké</div>'; return;
+    }
+    document.getElementById('adm-files-table').innerHTML = `
+      <table class="adm-table"><thead><tr>
+        <th>Fichier</th><th>Opération</th><th>Taille</th><th>DL</th><th>Expiration</th><th></th>
+      </tr></thead><tbody>${d.files.map(f=>`<tr>
+        <td><a href="${API}/pdf/download/${f.id}" style="color:var(--acc);text-decoration:none">${f.filename}</a></td>
+        <td><span class="op-chip">${f.operation}</span></td>
+        <td>${fmtSz(f.size)}</td>
+        <td>${f.downloads}</td>
+        <td>${Math.round(f.expiresIn/3600)}h</td>
+        <td><button class="btn-danger" style="padding:3px 8px;font-size:.72rem" onclick="adm_del_file('${f.id}')">🗑️</button></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function loadAdminLogs() {
+  try {
+    const d = await fetch(API+'/admin/logs?limit=50').then(r=>r.json());
+    if (!d.logs || !d.logs.length) {
+      document.getElementById('adm-logs-table').innerHTML = '<div class="adm-empty">📋 Aucun log disponible</div>'; return;
+    }
+    document.getElementById('adm-logs-table').innerHTML = `
+      <table class="adm-table"><thead><tr>
+        <th>Heure</th><th>Opération</th><th>Fichier</th><th>Durée</th><th>Statut</th>
+      </tr></thead><tbody>${d.logs.map(l=>`<tr>
+        <td style="color:var(--t3)">${l.time}</td>
+        <td>${l.operation}</td>
+        <td style="color:var(--t2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.filename}</td>
+        <td>${l.ms}ms</td>
+        <td class="${l.success?'log-ok':'log-err'}">${l.success?'✓':'✗'} ${l.detail||''}</td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function loadAdminServer() {
+  try {
+    const d = await fetch(API+'/admin/stats').then(r=>r.json());
+    const si = d.serverInfo||{};
+    document.getElementById('adm-server-info').innerHTML = [
+      mkRow('🐍 Backend', si.backend||'—'),
+      mkRow('📄 Moteur PDF', si.engine||'—'),
+      mkRow('🏛️ CORBA', si.mode||'—'),
+      mkRow('⏱️ Uptime', fmtUptime(d.uptimeSeconds||0)),
+      mkRow('📁 Fichiers', d.filesStored+' fichier(s) en mémoire'),
+      mkRow('💾 Taille totale', d.totalSizeMb+' MB'),
+      mkRow('🔒 Chiffrement', 'AES-128 (PDF)'),
+      mkRow('🗑️ Auto-delete', '24 heures'),
+    ].join('');
+  } catch(e) {}
+}
+
+async function adm_del_file(fid) {
+  await fetch(API+'/pdf/files/'+fid, {method:'DELETE'});
+  loadAdminFiles(); loadAdminDash(); refreshRecent(); toast('ok','Fichier supprimé');
+}
+
+async function adm_clear_files() {
+  if (!confirm('Supprimer tous les fichiers stockés ?')) return;
+  await fetch(API+'/admin/files', {method:'DELETE'});
+  loadAdminFiles(); loadAdminDash(); refreshRecent(); toast('ok','Tous les fichiers supprimés');
+}
+
+// ════════════════════════════════════════════════════
+// UTILITAIRES
+// ════════════════════════════════════════════════════
+function fmtSz(b) {
+  if (!b||b<0) return '—';
+  if (b<1024) return b+' B';
+  if (b<1048576) return (b/1024).toFixed(1)+' KB';
+  return (b/1048576).toFixed(1)+' MB';
+}
+function fmtUptime(s) {
+  if (s<60) return s+'s';
+  if (s<3600) return Math.floor(s/60)+'min '+( s%60)+'s';
+  return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'min';
+}
+function mkRow(k,v) { return `<div class="fi-row"><span class="fi-key">${k}</span><span class="fi-val">${v}</span></div>`; }
+function errHtml(msg) { return `<div class="res-hdr">❌<h4>Erreur</h4></div><div class="res-body"><p style="color:var(--t2);font-size:.85rem">${msg||'Erreur inconnue'}</p></div>`; }
+function toast(type, msg) {
+  const icons={'ok':'✅','err':'❌','info':'ℹ️'};
+  const div = document.createElement('div');
+  div.className='toast '+type;
+  div.innerHTML=`<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toasts').appendChild(div);
+  setTimeout(()=>div.remove(),4000);
+}
+function toggleTheme() {
+  document.documentElement.setAttribute('data-theme',
+    document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+}
+</script>
+</body>
+</html>
